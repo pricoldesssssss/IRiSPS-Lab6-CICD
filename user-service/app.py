@@ -5,7 +5,8 @@ app = Flask(__name__)
 
 users = [
     {"id": 1, "name": "Anna"},
-    {"id": 2, "name": "Ivan"}
+    {"id": 2, "name": "Ivan"},
+    {"id": 3, "name": "Maria"}
 ]
 
 
