@@ -1,0 +1,32 @@
+
+services:
+  api-gateway:
+    image: lab6-api-gateway:1.0
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: lab6-api-gateway
+    ports:
+      - "8080:80"
+    depends_on:
+      - user-service
+      - auth-service
+    restart: unless-stopped
+
+  user-service:
+    image: lab6-user-service:1.0
+    build:
+      context: ./user-service
+    container_name: lab6-user-service
+    expose:
+      - "5000"
+    restart: unless-stopped
+
+  auth-service:
+    image: lab6-auth-service:1.0
+    build:
+      context: ./auth-service
+    container_name: lab6-auth-service
+    expose:
+      - "5001"
+    restart: unless-stopped

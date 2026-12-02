@@ -1,0 +1,100 @@
+
+---
+- name: GitOps CI/CD pipeline
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    repository_url: "git@github.com:pricoldesssssss/IRiSPS-Lab6-CICD.git"
+    repository_branch: "main"
+    source_dir: "{{ playbook_dir }}"
+    runtime_dir: "{{ lookup('env', 'HOME') }}/lab6-runtime"
+
+  tasks:
+    - name: Validate Ansible Vault secrets
+      ansible.builtin.include_vars:
+        file: "{{ source_dir }}/group_vars/secrets.yml"
+        name: vault_secrets
+      no_log: true
+
+    - name: Validate Docker Compose configuration
+      ansible.builtin.command:
+        cmd: docker compose config -q
+        chdir: "{{ source_dir }}"
+      changed_when: false
+
+    - name: Clone or update Git repository
+      ansible.builtin.git:
+        repo: "{{ repository_url }}"
+        dest: "{{ runtime_dir }}"
+        version: "{{ repository_branch }}"
+        update: true
+        accept_hostkey: true
+      register: git_result
+
+    - name: Show Git synchronization result
+      ansible.builtin.debug:
+        msg: >-
+          {% if git_result.changed %}
+          New commits detected. Starting CI/CD.
+          {% else %}
+          No new commits. Heavy CI/CD stages will be skipped.
+          {% endif %}
+
+    - name: Validate Docker Compose in updated repository
+      ansible.builtin.command:
+        cmd: docker compose config -q
+        chdir: "{{ runtime_dir }}"
+      changed_when: false
+      when: git_result.changed
+
+    - name: Run user-service tests
+      ansible.builtin.command:
+        cmd: >-
+          docker run --rm
+          -v {{ runtime_dir }}:/workspace
+          -w /workspace
+          python:3.12-slim
+          sh -c "pip install -q -r user-service/requirements.txt &&
+          PYTHONPATH=/workspace/user-service
+          pytest -v --import-mode=importlib user-service/tests"
+      register: user_tests
+      when: git_result.changed
+
+    - name: Run auth-service tests
+      ansible.builtin.command:
+        cmd: >-
+          docker run --rm
+          -v {{ runtime_dir }}:/workspace
+          -w /workspace
+          python:3.12-slim
+          sh -c "pip install -q -r auth-service/requirements.txt &&
+          PYTHONPATH=/workspace/auth-service
+          pytest -v --import-mode=importlib auth-service/tests"
+      register: auth_tests
+      when: git_result.changed
+
+    - name: Build and deploy updated microservices
+      ansible.builtin.command:
+        cmd: docker compose up -d --build
+        chdir: "{{ runtime_dir }}"
+      register: deploy_result
+      when:
+        - git_result.changed
+        - user_tests is succeeded
+        - auth_tests is succeeded
+
+    - name: Show test results
+      ansible.builtin.debug:
+        msg:
+          - "user-service: {{ user_tests.stdout_lines | default(['Skipped']) }}"
+          - "auth-service: {{ auth_tests.stdout_lines | default(['Skipped']) }}"
+      when: git_result.changed
+
+    - name: Show deployment result
+      ansible.builtin.debug:
+        var: deploy_result.stdout_lines
+      when:
+        - deploy_result is defined
+        - deploy_result.changed | default(false)
