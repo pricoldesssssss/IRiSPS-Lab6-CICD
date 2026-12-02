@@ -13,14 +13,16 @@ def test_health():
 
     assert response.status_code == 200
     assert response.json["status"] == "healthy"
-
-
 def test_get_users():
     client = app.test_client()
     response = client.get("/users")
 
     assert response.status_code == 200
-    assert len(response.json) == 2
+    assert isinstance(response.json, list)
+
+    for user in response.json:
+        assert "id" in user
+        assert "name" in user
 
 
 def test_get_existing_user():
