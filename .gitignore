@@ -1,0 +1,21 @@
+# Ansible
+*.retry
+
+# Vault keys and private keys
+.vault_pass
+vault_pass
+vault_pass*
+*.key
+*.pem
+
+# Environment variables
+.env
+.env.*
+
+# Temporary files
+*.tmp
+*.log
+
+# Python
+__pycache__/
+*.pyc
